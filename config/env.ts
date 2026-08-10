@@ -9,7 +9,7 @@ function required(name: string): string {
 }
 
 export const env = {
-  baseURL: process.env.BASE_URL ?? 'https://qa-a.recruitment.mediamarslab.com',
+  baseURL: process.env.BASE_URL || 'https://qa-a.recruitment.mediamarslab.com',
   get accessKey() {
     return required('X_ACCESS_KEY');
   },

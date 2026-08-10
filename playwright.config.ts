@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 2,
   reporter: [['list'], ['html', { open: 'never' }], ['./custom-reporter.ts']],
   use: {
-    baseURL: process.env.BASE_URL ?? 'https://qa-a.recruitment.mediamarslab.com',
+    baseURL: process.env.BASE_URL || 'https://qa-a.recruitment.mediamarslab.com',
     trace: 'on-first-retry',
     extraHTTPHeaders: {
       'X-Access-Key': process.env.X_ACCESS_KEY ?? '',
