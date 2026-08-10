@@ -1,12 +1,28 @@
 # aqa-test-task
 
-Автотесты для тестового приложения https://qa-a.recruitment.mediamarslab.com/ (Playwright + TypeScript).
+Автотесты для приложения [qa-a.recruitment.mediamarslab.com](https://qa-a.recruitment.mediamarslab.com/).
 
-## Важно
+Стек: Playwright Test, TypeScript, Page Object Model.
 
-Каждый запрос к API (кроме `POST /api/applications`) требует заголовок `X-Access-Key`.
-Через обычный браузер без dev tools в приложение не зайти — ключ нужно передавать программно,
-что и делает `playwright.config.ts` через `extraHTTPHeaders`.
+## Структура проекта
+
+```
+config/           конфигурация окружения
+fixtures/          кастомные Playwright-фикстуры
+pages/              Page Object Model
+  AbstractPage.ts    базовый класс страницы (goto, pause)
+  App.ts             агрегатор Page Object'ов
+  LoginPage.ts
+  RegisterPage.ts
+  DashboardPage.ts
+  ProfilePage.ts
+  AdminPage.ts
+tests/
+  api/               тесты уровня API
+  ui/                end-to-end тесты
+utils/               API-клиент, генерация тестовых данных, работа с сессией
+playwright.config.ts
+```
 
 ## Установка
 
@@ -16,15 +32,60 @@ npx playwright install
 cp .env.example .env
 ```
 
-Заполни `.env`:
-- `X_ACCESS_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` — выдаются один раз на `/vacancy-application.html`.
-- `ANALYTICS_BASIC_USER` / `ANALYTICS_BASIC_PASSWORD` — Basic Auth для `GET /api/analytics/events` (см. задание).
+Переменные окружения (`.env`):
+
+| Переменная | Назначение |
+|---|---|
+| `X_ACCESS_KEY` | ключ доступа, выдаётся на `/vacancy-application.html` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | учётные данные администратора, выдаются там же |
+| `ANALYTICS_BASIC_USER`, `ANALYTICS_BASIC_PASSWORD` | Basic Auth для `GET /api/analytics/events` |
 
 ## Запуск
 
 ```bash
 npm test          # все тесты
-npm run test:ui   # только UI
-npm run test:api  # только API
+npm run test:ui   # UI-тесты
+npm run test:api  # API-тесты
 npm run report    # HTML-отчёт последнего прогона
 ```
+
+## CI
+
+Тесты прогоняются в GitHub Actions ([.github/workflows/tests.yml](.github/workflows/tests.yml)) на push в `main`, pull request и по ручному запуску. Запускаются с `--workers=1` — учитывая лимит `/api/todos` (30 запросов/60 сек, см. ниже), это надёжнее параллелизма по умолчанию.
+
+## Покрытие
+
+| Область | Сценарии |
+|---|---|
+| Аутентификация | регистрация, вход, повторная регистрация с тем же email, неверные учётные данные |
+| Валидация форм | пустые обязательные поля и некорректный email при регистрации и входе, обязательное согласие на аналитику |
+| Заметки (todos) | создание, инлайн-редактирование, отметка выполнения, фильтрация по статусу, удаление |
+| Теги | создание, удаление |
+| Профиль | изменение имени и пола, неизменяемость email, валидация смены пароля (несовпадение, минимальная длина) |
+| Админ-панель | вход, поиск пользователя по email, просмотр его заметок, обработка неверных учётных данных |
+| API аналитики | `GET /api/analytics/events` с авторизацией по `X-Access-Key` и Basic Auth |
+
+## Технические решения
+
+**Заголовок `X-Access-Key`.** Все запросы к API, кроме `POST /api/applications`, требуют заголовок `X-Access-Key`. Frontend приложения его не устанавливает, поэтому заголовок задаётся на уровне HTTP-клиента — в `playwright.config.ts` (`use.extraHTTPHeaders`) — и применяется единообразно к UI- и API-запросам.
+
+**Ограничение частоты запросов.** У приложения два независимых лимита на один `X-Access-Key`:
+
+- `/api/auth/*` — 40 запросов за 15 минут;
+- `/api/todos*` — 30 запросов за 60 секунд.
+
+Оба общие на всё приложение, поэтому регистрация нового пользователя в каждом тесте или лишние запросы к заметкам в рамках одного прогона быстро исчерпывают бюджет. Для снижения нагрузки:
+
+- один обычный пользователь и одна сессия администратора создаются один раз на воркер (worker-scoped фикстуры `sharedUser` и `sharedAdminToken` в `fixtures/app.ts`) и используются во всех тестах этого воркера;
+- параллелизм ограничен (`workers: 2` в `playwright.config.ts`);
+- в тестах, где вход не является предметом проверки, сессия устанавливается напрямую через `localStorage` (`utils/session.ts`), без прохождения формы логина;
+- фикстуры не выполняют лишних переходов между страницами — сессия применяется без предварительной загрузки дашборда, если тесту нужна другая страница (профиль, админка).
+
+**Хранение сессии.** Токен сессии хранится в `localStorage` (`token` для пользователя, `adminToken` для администратора), а не в cookie, что и позволяет устанавливать его напрямую в контексте страницы.
+
+## Дальнейшее расширение покрытия
+
+- загрузка и удаление аватара
+- сопоставление событий внутренней аналитики с действиями пользователя
+- пагинация списка заметок и результатов поиска в админ-панели
+- отдельный тест на поведение при превышении лимита запросов

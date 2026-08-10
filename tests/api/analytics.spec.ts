@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { env } from '@config/env';
+import { env } from '../../config/env';
 
 test('GET /api/analytics/events returns events from the last 24h', async ({ request }) => {
   const response = await request.get('/api/analytics/events', {

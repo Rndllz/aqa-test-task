@@ -1,5 +1,5 @@
-import { test } from '@fixtures/app';
-import { uniqueUser } from '@utils/testUser';
+import { test } from '../../fixtures/app';
+import { uniqueUser } from '../../utils/testUser';
 
 test('user can register and land on the dashboard', async ({ app }) => {
   const user = uniqueUser();

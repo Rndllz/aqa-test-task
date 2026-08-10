@@ -4,7 +4,8 @@ import 'dotenv/config';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
-  reporter: 'html',
+  workers: 2,
+  reporter: [['list'], ['html', { open: 'never' }], ['./custom-reporter.ts']],
   use: {
     baseURL: process.env.BASE_URL ?? 'https://qa-a.recruitment.mediamarslab.com',
     trace: 'on-first-retry',
