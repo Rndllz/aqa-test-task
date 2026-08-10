@@ -4,6 +4,8 @@ import 'dotenv/config';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
   workers: 2,
   reporter: [['list'], ['html', { open: 'never' }], ['./custom-reporter.ts']],
   use: {
